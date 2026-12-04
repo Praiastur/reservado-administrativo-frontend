@@ -188,10 +188,16 @@ export function AnnualityDetailsPage() {
     try {
       const result = await annualitiesService.gerarBoleto(annuality.id);
 
+      const gerado = result.numeroBoleto
+        ? `Boleto ${result.numeroBoleto} gerado com sucesso.`
+        : "Boleto gerado com sucesso.";
+
       setOperationMessage(
-        result.numeroBoleto
-          ? `Boleto ${result.numeroBoleto} gerado com sucesso.`
-          : "Boleto gerado com sucesso.",
+        result.whatsappEnviado
+          ? gerado
+          : `${gerado} Atenção: o WhatsApp não foi enviado` +
+              `${result.erroEnvioWhatsapp ? ` (${result.erroEnvioWhatsapp})` : ""}` +
+              ' — use "Enviar boleto" para reenviar.',
       );
       setShowGenerateBoleto(false);
       setReloadToken((current) => current + 1);
