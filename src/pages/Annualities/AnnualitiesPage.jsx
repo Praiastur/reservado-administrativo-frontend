@@ -452,8 +452,24 @@ export function AnnualitiesPage() {
 
     for (const annuality of selectedSemBoleto) {
       try {
-        await annualitiesService.gerarBoleto(annuality.id);
+        const result = await annualitiesService.gerarBoleto(annuality.id);
         gerados += 1;
+
+        // Boleto gerado, mas o WhatsApp não saiu: lista junto das
+        // pendências para não passar despercebido.
+        if (!result.whatsappEnviado) {
+          erros.push({
+            contratoId: `anuidade-${annuality.id}-whatsapp`,
+            numero: annuality.numeroContrato,
+            letra: annuality.letraContrato,
+            motivo:
+              "Boleto gerado, mas o WhatsApp não foi enviado" +
+              (result.erroEnvioWhatsapp
+                ? `: ${result.erroEnvioWhatsapp}`
+                : "") +
+              '. Reenvie pelo botão "Enviar boleto".',
+          });
+        }
       } catch (error) {
         erros.push({
           contratoId: `anuidade-${annuality.id}`,

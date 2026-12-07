@@ -238,6 +238,11 @@ export const annualitiesService = {
       contaReceberId: payload.contaReceberId ?? null,
       codigoLancamentoOmie: payload.codigoLancamentoOmie ?? null,
       numeroBoleto: payload.numeroBoleto ?? null,
+      // A API agora devolve o resultado do envio automático em vez de falhar
+      // a geração inteira. Sem o campo (API antiga), a geração só voltava
+      // com sucesso quando o envio também tinha dado certo.
+      whatsappEnviado: payload.whatsappEnviado !== false,
+      erroEnvioWhatsapp: payload.erroEnvioWhatsapp ?? null,
     };
   },
 
