@@ -23,6 +23,8 @@ function normalizeAnnuality(annuality = {}) {
     cardCobrancaId: annuality.cardCobrancaId ?? null,
     cardCobrancaSituacao: annuality.cardCobrancaSituacao ?? null,
     cardCobrancaEnviadoEm: annuality.cardCobrancaEnviadoEm ?? null,
+    // Erro do WhatsApp avisado pelo PowerZap (só com situação FALHOU).
+    cardCobrancaErroEnvio: annuality.cardCobrancaErroEnvio ?? null,
     cardCobrancaUrl: annuality.cardCobrancaUrl ?? null,
   };
 }
