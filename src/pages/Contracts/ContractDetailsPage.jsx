@@ -28,6 +28,7 @@ import { Link, useLocation, useParams } from "react-router";
 import { Modal } from "../../components/ui/Modal";
 import { useAuth } from "../../contexts/AuthContext";
 import { annualitiesService } from "../../services/annualitiesService";
+import { vencimentoPadraoISO } from "../../utils/vencimento";
 import { getApiErrorMessage } from "../../services/apiError";
 import { contractsService } from "../../services/contractsService";
 
@@ -341,7 +342,7 @@ export function ContractDetailsPage() {
 
     setMultiYearStep("selecao");
     setMultiYearSelectedYears([]);
-    setMultiYearDueDate("");
+    setMultiYearDueDate(vencimentoPadraoISO());
     setMultiYearResult(null);
     setMultiYearError("");
     setGroupedBoletoError("");
@@ -414,8 +415,10 @@ export function ContractDetailsPage() {
     setGroupedBoletoError("");
 
     try {
-      const result =
-        await annualitiesService.gerarBoletoMultiplosAnos(anuidadeIds);
+      const result = await annualitiesService.gerarBoletoMultiplosAnos(
+        anuidadeIds,
+        multiYearDueDate,
+      );
 
       const anos = (multiYearResult?.anuidades ?? [])
         .map((anuidade) => anuidade.anoReferencia)
