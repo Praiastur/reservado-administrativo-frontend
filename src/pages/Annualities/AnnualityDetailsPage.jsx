@@ -25,6 +25,7 @@ import { useAuth } from "../../contexts/AuthContext";
 import { annualitiesService } from "../../services/annualitiesService";
 import { getApiErrorMessage } from "../../services/apiError";
 import { receivablesService } from "../../services/receivablesService";
+import { vencimentoPadraoISO } from "../../utils/vencimento";
 
 const currencyFormatter = new Intl.NumberFormat("pt-BR", {
   style: "currency",
@@ -73,6 +74,7 @@ export function AnnualityDetailsPage() {
   const [showGenerateBoleto, setShowGenerateBoleto] = useState(false);
   const [isGeneratingBoleto, setIsGeneratingBoleto] = useState(false);
   const [generateBoletoError, setGenerateBoletoError] = useState("");
+  const [generateBoletoDueDate, setGenerateBoletoDueDate] = useState("");
   const [sendingReceivableId, setSendingReceivableId] = useState(null);
   const [sendBoletoError, setSendBoletoError] = useState("");
   const [showDeleteModal, setShowDeleteModal] = useState(false);
@@ -178,15 +180,29 @@ export function AnnualityDetailsPage() {
     setGenerateBoletoError("");
   }
 
+  function openGenerateBoleto() {
+    setGenerateBoletoError("");
+    setGenerateBoletoDueDate(vencimentoPadraoISO());
+    setShowGenerateBoleto(true);
+  }
+
   async function handleGenerateBoleto() {
     if (!annuality?.id) return;
+
+    if (!generateBoletoDueDate) {
+      setGenerateBoletoError("Informe a data de vencimento do boleto.");
+      return;
+    }
 
     setIsGeneratingBoleto(true);
     setGenerateBoletoError("");
     setOperationMessage("");
 
     try {
-      const result = await annualitiesService.gerarBoleto(annuality.id);
+      const result = await annualitiesService.gerarBoleto(
+        annuality.id,
+        generateBoletoDueDate,
+      );
 
       const gerado = result.numeroBoleto
         ? `Boleto ${result.numeroBoleto} gerado com sucesso.`
@@ -481,7 +497,7 @@ export function AnnualityDetailsPage() {
             {canGenerateBoleto && !boletoJaGerado && (
               <button
                 type="button"
-                onClick={() => setShowGenerateBoleto(true)}
+                onClick={openGenerateBoleto}
                 className="inline-flex h-11 items-center gap-2 rounded-xl border border-white/15 bg-white/10 px-4 text-sm font-bold text-white transition hover:bg-white/15"
               >
                 <Banknote size={17} />
@@ -643,6 +659,27 @@ export function AnnualityDetailsPage() {
               label="Valor"
               value={formatCurrency(annuality.valor)}
             />
+          </div>
+
+          <div>
+            <label
+              htmlFor="generate-boleto-due-date"
+              className="text-xs font-bold uppercase tracking-[0.12em] text-[#988e9c]"
+            >
+              Vencimento do boleto
+            </label>
+            <input
+              id="generate-boleto-due-date"
+              type="date"
+              value={generateBoletoDueDate}
+              onChange={(event) => setGenerateBoletoDueDate(event.target.value)}
+              min={amanhaISO()}
+              disabled={isGeneratingBoleto}
+              className="mt-2 h-11 w-full rounded-xl border border-[#dad3dd] bg-white px-3 text-sm text-[#554b59] outline-none transition focus:border-[#432059] disabled:cursor-not-allowed disabled:opacity-60"
+            />
+            <p className="mt-1.5 text-xs text-[#988e9c]">
+              Vira o vencimento desta anuidade. Padrão: 15/12.
+            </p>
           </div>
 
           {generateBoletoError && (

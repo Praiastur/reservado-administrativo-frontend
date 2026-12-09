@@ -6,6 +6,7 @@ import {
   CalendarPlus,
   CheckCircle2,
   CircleDollarSign,
+  ExternalLink,
   FileSearch,
   FileText,
   FilterX,
@@ -26,6 +27,7 @@ import { Pagination } from "../../components/ui/Pagination";
 import { useFiltrosNaUrl } from "../../hooks/useFiltrosNaUrl";
 import { useAuth } from "../../contexts/AuthContext";
 import { annualitiesService } from "../../services/annualitiesService";
+import { vencimentoPadraoISO } from "../../utils/vencimento";
 import { getApiErrorMessage } from "../../services/apiError";
 import { contractsService } from "../../services/contractsService";
 
@@ -108,6 +110,7 @@ export function AnnualitiesPage() {
   const [showBoletosModal, setShowBoletosModal] = useState(false);
   const [isGeneratingBoletos, setIsGeneratingBoletos] = useState(false);
   const [boletosError, setBoletosError] = useState("");
+  const [boletosDueDate, setBoletosDueDate] = useState("");
   const [boletosSelectedContracts, setBoletosSelectedContracts] = useState(
     [],
   );
@@ -127,6 +130,7 @@ export function AnnualitiesPage() {
     useState(false);
   const [isGeneratingSelected, setIsGeneratingSelected] = useState(false);
   const [generateSelectedError, setGenerateSelectedError] = useState("");
+  const [generateSelectedDueDate, setGenerateSelectedDueDate] = useState("");
   const [generateSelectedProgress, setGenerateSelectedProgress] = useState({
     done: 0,
     total: 0,
@@ -324,6 +328,7 @@ export function AnnualitiesPage() {
     // requisição de geração, sem perguntar nada ao banco. O usuário pode
     // remover/adicionar livremente antes de confirmar.
     setBoletosSelectedContracts(lastGeneratedContracts);
+    setBoletosDueDate(vencimentoPadraoISO());
     setShowBoletosModal(true);
   }
 
@@ -336,6 +341,11 @@ export function AnnualitiesPage() {
   async function handleGenerateBoletosEmMassa() {
     if (boletosSelectedContracts.length === 0) return;
 
+    if (!boletosDueDate) {
+      setBoletosError("Informe a data de vencimento dos boletos.");
+      return;
+    }
+
     setIsGeneratingBoletos(true);
     setBoletosError("");
     setOperationMessage("");
@@ -345,6 +355,7 @@ export function AnnualitiesPage() {
     try {
       const generated = await annualitiesService.gerarBoletosEmMassa(
         boletosSelectedContracts.map((contract) => contract.id),
+        boletosDueDate,
       );
 
       const jaExistiamCount = generated.contratosJaExistentes.length;
@@ -422,6 +433,7 @@ export function AnnualitiesPage() {
   function openGenerateSelectedModal() {
     setGenerateSelectedError("");
     setGenerateSelectedProgress({ done: 0, total: selectedSemBoleto.length });
+    setGenerateSelectedDueDate(vencimentoPadraoISO());
     setShowGenerateSelectedModal(true);
   }
 
@@ -440,6 +452,11 @@ export function AnnualitiesPage() {
   async function handleGerarBoletosSelecionados() {
     if (selectedSemBoleto.length === 0) return;
 
+    if (!generateSelectedDueDate) {
+      setGenerateSelectedError("Informe a data de vencimento dos boletos.");
+      return;
+    }
+
     setIsGeneratingSelected(true);
     setGenerateSelectedError("");
     setOperationMessage("");
@@ -452,7 +469,10 @@ export function AnnualitiesPage() {
 
     for (const annuality of selectedSemBoleto) {
       try {
-        const result = await annualitiesService.gerarBoleto(annuality.id);
+        const result = await annualitiesService.gerarBoleto(
+          annuality.id,
+          generateSelectedDueDate,
+        );
         gerados += 1;
 
         // Boleto gerado, mas o WhatsApp não saiu: lista junto das
@@ -508,7 +528,7 @@ export function AnnualitiesPage() {
     setMultiYearMassError("");
     setMultiYearMassContracts([]);
     setMultiYearMassYears([]);
-    setMultiYearMassDueDate("");
+    setMultiYearMassDueDate(vencimentoPadraoISO());
     setMultiYearMassGrouped(false);
     setMultiYearMassProgress({ done: 0, total: 0 });
     setShowMultiYearMass(true);
@@ -620,6 +640,7 @@ export function AnnualitiesPage() {
         if (multiYearMassGrouped && gerado.anuidades.length > 0) {
           const boleto = await annualitiesService.gerarBoletoMultiplosAnos(
             gerado.anuidades.map((anuidade) => anuidade.anuidadeId),
+            multiYearMassDueDate,
           );
 
           boletosGerados += 1;
@@ -1000,10 +1021,13 @@ export function AnnualitiesPage() {
                       <td className="px-5 py-4"><SituationBadge value={annuality.situacao} /></td>
                       <td className="px-5 py-4"><ReceivableBadge linked={annuality.possuiContaReceber} /></td>
                       <td className="px-5 py-4">
-                        <MessageStatusBadge
-                          sent={annuality.mensagemEnviada}
-                          hasBoleto={annuality.boletoGerado}
-                        />
+                        <div className="flex flex-col items-start gap-1.5">
+                          <MessageStatusBadge
+                            sent={annuality.mensagemEnviada}
+                            hasBoleto={annuality.boletoGerado}
+                          />
+                          <CobrancaCardBadge annuality={annuality} />
+                        </div>
                       </td>
                       <td className="px-5 py-4 text-sm font-semibold text-[#615766]">{formatDateTime(annuality.criadoEm)}</td>
                       <td className="px-5 py-4 text-right"><AnnualityDetailsLink annualityId={annuality.id} backSearch={listSearch} /></td>
@@ -1037,11 +1061,12 @@ export function AnnualitiesPage() {
                     <Information label="Situação" value={annuality.situacao || "Não informada"} />
                     <Information label="Gerada em" value={formatDateTime(annuality.criadoEm)} />
                   </div>
-                  <div className="mt-3">
+                  <div className="mt-3 flex flex-wrap items-center gap-1.5">
                     <MessageStatusBadge
                       sent={annuality.mensagemEnviada}
                       hasBoleto={annuality.boletoGerado}
                     />
+                    <CobrancaCardBadge annuality={annuality} />
                   </div>
                   <AnnualityDetailsLink annualityId={annuality.id} mobile backSearch={listSearch} />
                 </article>
@@ -1130,7 +1155,7 @@ export function AnnualitiesPage() {
               htmlFor="multi-year-mass-due-date"
               className="text-xs font-bold uppercase tracking-[0.12em] text-[#988e9c]"
             >
-              Vencimento (opcional)
+              Vencimento
             </label>
             <input
               id="multi-year-mass-due-date"
@@ -1333,6 +1358,13 @@ export function AnnualitiesPage() {
             </p>
           </div>
 
+          <DueDateField
+            id="boletos-due-date"
+            value={boletosDueDate}
+            onChange={setBoletosDueDate}
+            disabled={isGeneratingBoletos}
+          />
+
           {boletosError && (
             <div
               role="alert"
@@ -1403,6 +1435,13 @@ export function AnnualitiesPage() {
               : "anuidades sem boleto selecionadas"}
             .
           </p>
+
+          <DueDateField
+            id="generate-selected-due-date"
+            value={generateSelectedDueDate}
+            onChange={setGenerateSelectedDueDate}
+            disabled={isGeneratingSelected}
+          />
 
           {isGeneratingSelected && generateSelectedProgress.total > 0 && (
             <div>
@@ -1663,6 +1702,76 @@ function MessageStatusBadge({ sent, hasBoleto }) {
       {sent ? <CheckCircle2 size={13} /> : <MessageCircle size={13} />}
       {sent ? "Já enviada" : "Não enviada"}
     </span>
+  );
+}
+
+// Vencimento dos boletos gerados (mesmo campo do "Vários anos em massa").
+// Já vem preenchido com o padrão (15/12); vira o vencimento das anuidades.
+function DueDateField({ id, value, onChange, disabled }) {
+  return (
+    <div>
+      <label
+        htmlFor={id}
+        className="text-xs font-bold uppercase tracking-[0.12em] text-[#988e9c]"
+      >
+        Vencimento dos boletos
+      </label>
+      <input
+        id={id}
+        type="date"
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        min={amanhaISO()}
+        disabled={disabled}
+        className="mt-2 h-11 w-full rounded-xl border border-[#dad3dd] bg-white px-3 text-sm text-[#625766] outline-none transition focus:border-[#432059] disabled:cursor-not-allowed disabled:opacity-60"
+      />
+      <p className="mt-1.5 text-xs text-[#988e9c]">
+        Vira o vencimento das anuidades. Padrão: 15/12.
+      </p>
+    </div>
+  );
+}
+
+const COBRANCA_CARD_STATUS = {
+  CRIADO: { label: "Card criado", className: "border-[#ded4e2] bg-[#f7f3f8] text-[#684974]" },
+  ENVIADO: { label: "Card enviado", className: "border-sky-200 bg-sky-50 text-sky-700" },
+  PAGO: { label: "Card pago", className: "border-emerald-200 bg-emerald-50 text-emerald-700" },
+};
+
+// Situação do card na SPA "Cobrança de Anuidade" do Bitrix, com link para
+// abrir o card. Sem card, não mostra nada.
+function CobrancaCardBadge({ annuality }) {
+  const status = COBRANCA_CARD_STATUS[annuality.cardCobrancaSituacao];
+
+  if (!annuality.cardCobrancaId || !status) {
+    return null;
+  }
+
+  const title = annuality.cardCobrancaEnviadoEm
+    ? `Enviado em ${formatDateTime(annuality.cardCobrancaEnviadoEm)}`
+    : "Abrir o card no Bitrix";
+
+  const content = (
+    <>
+      {status.label}
+      {annuality.cardCobrancaUrl && <ExternalLink size={12} />}
+    </>
+  );
+
+  const className = `inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-bold ${status.className}`;
+
+  return annuality.cardCobrancaUrl ? (
+    <a
+      href={annuality.cardCobrancaUrl}
+      target="_blank"
+      rel="noopener noreferrer"
+      title={title}
+      className={`${className} hover:underline`}
+    >
+      {content}
+    </a>
+  ) : (
+    <span title={title} className={className}>{content}</span>
   );
 }
 

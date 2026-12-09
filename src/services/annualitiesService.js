@@ -19,6 +19,11 @@ function normalizeAnnuality(annuality = {}) {
     // anos. Nesse caso boletoGerado/mensagemEnviada já vêm da conta agrupada.
     contaReceberAgrupadaId: annuality.contaReceberAgrupadaId ?? null,
     anosCobrancaAgrupada: annuality.anosCobrancaAgrupada ?? [],
+    // Card na SPA "Cobrança de Anuidade" do Bitrix (nulo = ainda sem card).
+    cardCobrancaId: annuality.cardCobrancaId ?? null,
+    cardCobrancaSituacao: annuality.cardCobrancaSituacao ?? null,
+    cardCobrancaEnviadoEm: annuality.cardCobrancaEnviadoEm ?? null,
+    cardCobrancaUrl: annuality.cardCobrancaUrl ?? null,
   };
 }
 
@@ -229,8 +234,13 @@ export const annualitiesService = {
     };
   },
 
-  async gerarBoleto(anuidadeId) {
-    const response = await api.post(`/anuidades/${anuidadeId}/gerar-boleto`);
+  // dataVencimento (yyyy-mm-dd) opcional: vira o vencimento da anuidade e do
+  // boleto. Sem ela, vale o vencimento já gravado na anuidade.
+  async gerarBoleto(anuidadeId, dataVencimento = "") {
+    const body = {};
+    if (dataVencimento) body.dataVencimento = dataVencimento;
+
+    const response = await api.post(`/anuidades/${anuidadeId}/gerar-boleto`, body);
     const payload = response.data?.dados ?? response.data ?? {};
 
     return {
@@ -251,10 +261,12 @@ export const annualitiesService = {
   // conta "agrupada" com o total. Exige: mesmo contrato, anos sem repetição,
   // mesma data de vencimento, anuidades ainda não geradas e contrato com
   // exatamente um titular ativo.
-  async gerarBoletoMultiplosAnos(anuidadeIds = []) {
-    const response = await api.post("/anuidades/gerar-boleto-multiplos-anos", {
-      anuidadeIds,
-    });
+  async gerarBoletoMultiplosAnos(anuidadeIds = [], dataVencimento = "") {
+    const body = { anuidadeIds };
+    // Informada, vale para todos os anos do boleto agrupado.
+    if (dataVencimento) body.dataVencimento = dataVencimento;
+
+    const response = await api.post("/anuidades/gerar-boleto-multiplos-anos", body);
     const payload = response.data?.dados ?? response.data ?? {};
 
     return {
@@ -270,10 +282,11 @@ export const annualitiesService = {
     };
   },
 
-  async gerarBoletosEmMassa(contratoIds = []) {
-    const response = await api.post("/anuidades/gerar-boletos-em-massa", {
-      contratoIds,
-    });
+  async gerarBoletosEmMassa(contratoIds = [], dataVencimento = "") {
+    const body = { contratoIds };
+    if (dataVencimento) body.dataVencimento = dataVencimento;
+
+    const response = await api.post("/anuidades/gerar-boletos-em-massa", body);
     const payload = response.data?.dados ?? response.data ?? {};
 
     return {
