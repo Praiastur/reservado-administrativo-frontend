@@ -1735,6 +1735,7 @@ function DueDateField({ id, value, onChange, disabled }) {
 const COBRANCA_CARD_STATUS = {
   CRIADO: { label: "Card criado", className: "border-[#ded4e2] bg-[#f7f3f8] text-[#684974]" },
   ENVIADO: { label: "Card enviado", className: "border-sky-200 bg-sky-50 text-sky-700" },
+  FALHOU: { label: "WhatsApp falhou", className: "border-rose-200 bg-rose-50 text-rose-700" },
   PAGO: { label: "Card pago", className: "border-emerald-200 bg-emerald-50 text-emerald-700" },
 };
 
@@ -1747,9 +1748,17 @@ function CobrancaCardBadge({ annuality }) {
     return null;
   }
 
-  const title = annuality.cardCobrancaEnviadoEm
+  const enviado = annuality.cardCobrancaEnviadoEm
     ? `Enviado em ${formatDateTime(annuality.cardCobrancaEnviadoEm)}`
-    : "Abrir o card no Bitrix";
+    : null;
+
+  // Falha: mostra o erro do PowerZap (ex.: 131026 - número sem WhatsApp).
+  const title =
+    annuality.cardCobrancaSituacao === "FALHOU"
+      ? [enviado, `Erro: ${annuality.cardCobrancaErroEnvio || "mensagem falhou"}`]
+          .filter(Boolean)
+          .join(" · ")
+      : enviado || "Abrir o card no Bitrix";
 
   const content = (
     <>
