@@ -25,6 +25,9 @@ function normalizeParticipant(participant = {}) {
     ehTitular:
       participant.ehTitular === true ||
       participant.tipoParticipanteCodigo?.toUpperCase() === "TITULAR",
+    // Cadastro ativo na Omie. Inativo (não titular) não entra nas próximas
+    // anuidades.
+    clienteAtivo: participant.clienteAtivo !== false,
   };
 }
 
@@ -168,6 +171,23 @@ export const contractsService = {
       associadoId: payload.associadoId ?? Number(associadoId),
       tipoAnteriorCodigo: payload.tipoAnteriorCodigo ?? "",
       novoTipoCodigo: payload.novoTipoCodigo ?? novoTipoCodigo,
+      omieSincronizado: payload.omieSincronizado === true,
+    };
+  },
+
+  // Inativa/reativa o cadastro do participante na Omie. Participante inativo
+  // (não titular) deixa de entrar nas próximas anuidades.
+  async setParticipantActive(contractId, associadoId, ativo) {
+    const response = await api.patch(
+      `/contratos/${contractId}/participantes/${associadoId}/situacao`,
+      { ativo },
+    );
+    const payload = response.data?.dados ?? response.data ?? {};
+
+    return {
+      contratoId: payload.contratoId ?? Number(contractId),
+      associadoId: payload.associadoId ?? Number(associadoId),
+      ativo: payload.ativo ?? ativo,
       omieSincronizado: payload.omieSincronizado === true,
     };
   },
