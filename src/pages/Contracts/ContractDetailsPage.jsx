@@ -18,8 +18,10 @@ import {
   ReceiptText,
   RefreshCw,
   Trash2,
+  UserCheck,
   UserRound,
   UserCog,
+  UserX,
   UsersRound,
   XCircle,
 } from "lucide-react";
@@ -96,6 +98,9 @@ export function ContractDetailsPage() {
   const [roleChange, setRoleChange] = useState(null);
   const [isChangingRole, setIsChangingRole] = useState(false);
   const [roleChangeError, setRoleChangeError] = useState("");
+  const [situationChange, setSituationChange] = useState(null);
+  const [isChangingSituation, setIsChangingSituation] = useState(false);
+  const [situationChangeError, setSituationChangeError] = useState("");
   const [operationMessage, setOperationMessage] = useState("");
   const [showGenerateAnnuality, setShowGenerateAnnuality] = useState(false);
   const [isGeneratingAnnuality, setIsGeneratingAnnuality] = useState(false);
@@ -284,6 +289,56 @@ export function ContractDetailsPage() {
       );
     } finally {
       setIsChangingRole(false);
+    }
+  }
+
+  function openSituationChange(participant, ativo) {
+    setSituationChangeError("");
+    setSituationChange({ participant, ativo });
+  }
+
+  function closeSituationChange() {
+    if (isChangingSituation) return;
+
+    setSituationChange(null);
+    setSituationChangeError("");
+  }
+
+  async function handleSituationChange() {
+    if (!situationChange?.participant?.associadoId || !contract?.id) {
+      return;
+    }
+
+    setIsChangingSituation(true);
+    setSituationChangeError("");
+    setOperationMessage("");
+
+    try {
+      await contractsService.setParticipantActive(
+        contract.id,
+        situationChange.participant.associadoId,
+        situationChange.ativo,
+      );
+
+      const participantName =
+        situationChange.participant.nome || "Participante";
+
+      setOperationMessage(
+        situationChange.ativo
+          ? `${participantName} foi reativado na Omie e volta a entrar nas próximas anuidades.`
+          : `${participantName} foi inativado na Omie e não entra mais nas próximas anuidades.`,
+      );
+      setSituationChange(null);
+      setReloadToken((current) => current + 1);
+    } catch (error) {
+      setSituationChangeError(
+        getApiErrorMessage(
+          error,
+          "Não foi possível alterar a situação do participante.",
+        ),
+      );
+    } finally {
+      setIsChangingSituation(false);
     }
   }
 
@@ -699,6 +754,7 @@ export function ContractDetailsPage() {
         canSwapHolder={canSwapHolder}
         onPromote={openPromoteHolder}
         onChangeType={openRoleChange}
+        onChangeSituation={openSituationChange}
       />
 
       <AnnualitiesSection
@@ -896,6 +952,103 @@ export function ContractDetailsPage() {
                   <>
                     <UserCog size={17} />
                     Confirmar alteração
+                  </>
+                )}
+              </button>
+            </div>
+          </>
+        )}
+      </Modal>
+
+      <Modal
+        open={Boolean(situationChange)}
+        onClose={closeSituationChange}
+        title={
+          situationChange?.ativo
+            ? "Reativar participante"
+            : "Inativar participante"
+        }
+        description="A alteração é feita primeiro na Omie. Se a Omie não confirmar, nada muda."
+        maxWidth="max-w-xl"
+      >
+        {situationChange && (
+          <>
+            <div className="space-y-5 px-5 py-6 sm:px-6">
+              <div className="flex items-start gap-4 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-amber-900">
+                <AlertTriangle size={22} className="mt-0.5 shrink-0" />
+                <div>
+                  <p className="text-sm font-bold">
+                    {situationChange.ativo
+                      ? "O cadastro volta a ficar ativo na Omie"
+                      : "O cadastro fica inativo na Omie"}
+                  </p>
+                  <p className="mt-1 text-sm leading-6 text-amber-800">
+                    {situationChange.ativo
+                      ? "A pessoa volta a entrar no cálculo das próximas anuidades do contrato."
+                      : "A pessoa continua no contrato, mas deixa de entrar no cálculo das próximas anuidades. Anuidades e boletos já gerados não mudam."}
+                  </p>
+                </div>
+              </div>
+
+              <div className="grid gap-3 sm:grid-cols-2">
+                <Information
+                  label="Participante"
+                  value={situationChange.participant.nome || "Não informado"}
+                />
+                <Information
+                  label="Função"
+                  value={
+                    situationChange.participant.tipoParticipanteNome ||
+                    "Participante"
+                  }
+                />
+                <Information
+                  label="Documento"
+                  value={situationChange.participant.documento || "Não informado"}
+                />
+                <Information label="Contrato" value={`#${contract.id}`} />
+              </div>
+
+              {situationChangeError && (
+                <div
+                  role="alert"
+                  className="flex items-start gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-red-700"
+                >
+                  <XCircle size={19} className="mt-0.5 shrink-0" />
+                  <p className="text-sm leading-6">{situationChangeError}</p>
+                </div>
+              )}
+            </div>
+
+            <div className="flex flex-col-reverse gap-3 border-t border-[#eee9f0] bg-[#fcfafc] px-5 py-4 sm:flex-row sm:justify-end sm:px-6">
+              <button
+                type="button"
+                onClick={closeSituationChange}
+                disabled={isChangingSituation}
+                className="h-11 rounded-xl border border-[#dad3dd] px-5 text-sm font-bold text-[#675d6b] transition hover:border-[#bfaec6] hover:bg-white disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                Voltar
+              </button>
+              <button
+                type="button"
+                onClick={handleSituationChange}
+                disabled={isChangingSituation}
+                className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-[#432059] px-5 text-sm font-bold text-white transition hover:bg-[#341366] disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {isChangingSituation ? (
+                  <>
+                    <LoaderCircle size={18} className="animate-spin" />
+                    Atualizando...
+                  </>
+                ) : situationChange.ativo ? (
+                  <>
+                    <UserCheck size={17} />
+                    Confirmar reativação
+                  </>
+                ) : (
+                  <>
+                    <UserX size={17} />
+                    Confirmar inativação
                   </>
                 )}
               </button>
@@ -1267,6 +1420,7 @@ function ParticipantsSection({
   canSwapHolder = false,
   onPromote,
   onChangeType,
+  onChangeSituation,
 }) {
   const orderedParticipants = [...participants].sort(
     (first, second) => Number(second.ehTitular) - Number(first.ehTitular),
@@ -1352,6 +1506,7 @@ function ParticipantsSection({
                 canSwapHolder={canSwapHolder}
                 onPromote={onPromote}
                 onChangeType={onChangeType}
+                onChangeSituation={onChangeSituation}
                 holderCount={holderCount}
               />
             ))}
@@ -1367,6 +1522,7 @@ function ParticipantCard({
   canSwapHolder = false,
   onPromote,
   onChangeType,
+  onChangeSituation,
   holderCount = 0,
 }) {
   const participantTypeCode = participant.tipoParticipanteCodigo
@@ -1412,6 +1568,15 @@ function ParticipantCard({
               {participant.nome || "Nome não informado"}
             </h4>
             <ParticipantTypeBadge participant={participant} />
+            {!participant.clienteAtivo && (
+              <span
+                title="Cadastro inativo na Omie: não entra nas próximas anuidades."
+                className="inline-flex items-center gap-1.5 rounded-full border border-rose-200 bg-rose-50 px-2.5 py-1 text-[11px] font-bold text-rose-700"
+              >
+                <UserX size={12} />
+                Inativo
+              </span>
+            )}
           </div>
 
           <div className="mt-3 space-y-2 text-sm text-[#786d7c]">
@@ -1480,6 +1645,24 @@ function ParticipantCard({
                     Tornar co-titular
                   </ParticipantAction>
                 )}
+
+              {!participant.ehTitular && participant.clienteAtivo && (
+                <ParticipantAction
+                  onClick={() => onChangeSituation?.(participant, false)}
+                  icon={UserX}
+                >
+                  Inativar
+                </ParticipantAction>
+              )}
+
+              {!participant.clienteAtivo && (
+                <ParticipantAction
+                  onClick={() => onChangeSituation?.(participant, true)}
+                  icon={UserCheck}
+                >
+                  Reativar
+                </ParticipantAction>
+              )}
             </div>
           )}
         </div>
